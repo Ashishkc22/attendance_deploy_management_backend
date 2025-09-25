@@ -4,16 +4,16 @@ const deploymentSchema = new mongoose.Schema(
   {
     tenantId: {
       type: String,
-      ref: "Tenant",
       required: true,
     },
     name: { type: String },
     email: { type: String },
     status: {
       type: String,
-      enum: ["pending", "in-progress", "success", "failed"],
+      enum: ["pending", "in-progress", "deployed", "failed",],
       default: "pending",
     },
+    errorMessage: { type: String },
     frontend: {
       projectId: { type: String },
       projectName: { type: String },
@@ -46,6 +46,7 @@ const deploymentSchema = new mongoose.Schema(
         },
         auth: {
             AUTH_DB_URL: { type: String },
+            USER_SERVICE_URL: { type: String },
         },
         user: {
             USER_DB_URL: { type: String },

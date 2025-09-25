@@ -63,7 +63,8 @@ const createTenant = async (req, res) => {
     const tenantDetails = await tenantInstance.save();
     const DeploymentIns = new Deployment({
       tenantId: tenantId,
-      tenantName,
+      email,
+      name: tenantName,
     });
 
     await DeploymentIns.save();

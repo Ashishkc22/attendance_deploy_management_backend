@@ -1,10 +1,10 @@
 const { Vercel } = require("@vercel/sdk");
-
+const updateDeployment = require("./update-deployment");
 const vercel = new Vercel({
   bearerToken: process.env.VERCEL_TOKEN || "QPqAAzd6RbNkXoxFEOx5FMlH",
 });
 
-async function setEnvForProject({projectId,UserServiceUrl,authServiceUrl }) {
+async function setEnvForProject({ projectId, UserServiceUrl, authServiceUrl }) {
   try {
     const envResponse = await vercel.projects.createProjectEnv({
       idOrName: projectId,
@@ -58,13 +58,16 @@ async function setupProjectWithGitHub(tenantId) {
   }
 }
 
-async function createAndCheckDeployment(tenantId) {
+async function createAndCheckDeployment(tenantId, deploymentId) {
   try {
     // Create a new deployment
     const createResponse = await vercel.deployments.createDeployment({
       requestBody: {
         name: `attendance_system_${tenantId}`, //The project name used in the deployment URL
         target: "production",
+        ...(deploymentId && {
+          deploymentId,
+        }),
         gitSource: {
           type: "github",
           repo: "attendance_management-front-end-",
@@ -79,6 +82,7 @@ async function createAndCheckDeployment(tenantId) {
       `Deployment created: ID ${createResponse.id} and status ${createResponse.status}`
     );
     console.log(createResponse);
+    return createResponse;
   } catch (error) {
     console.error(error);
     console.error(
@@ -87,10 +91,26 @@ async function createAndCheckDeployment(tenantId) {
   }
 }
 
+async function deployFrontendApp({ tenantId, setEnv = false }) {
+  try {
+    const projectSetupDetails = await setupProjectWithGitHub(tenantId);
+    if (setEnv) {
+      await setEnvForProject({ projectId: projectSetupDetails.id });
+    }
+    const deploymentDetails = await createAndCheckDeployment(tenantId);
+    await updateDeployment({
+      data: {
+        "frontend.projectId": projectSetupDetails.id,
+        "frontend.projectName": `attendance_system_${tenantId}`,
+        "frontend.deployment.id": deploymentDetails.id,
+        "frontend.deployment.url": deploymentDetails.inspectorUrl,
+        "frontend.deployment.status": "initialized",
+      },
+      tenantId,
+    });
+  } catch (error) {
+    throw error;
+  }
+}
 
-
-module.exports = {
-  setupProjectWithGitHub,
-  createAndCheckDeployment,
-  setEnvForProject,
-};
+module.exports = {deployFrontendApp, setEnvForProject,createAndCheckDeployment};

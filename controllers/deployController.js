@@ -5,6 +5,7 @@ const {
   createNeonProjectAndDatabases,
 } = require("../services/neon-services.DB");
 const { deployTenantApp } = require("../services/deploy-aws");
+const { deployFrontendApp } = require("../services/deploy-frontend.vercel");
 
 const triggerDeployment = async (req, res) => {
   const { tenantId } = req.params;
@@ -17,7 +18,7 @@ const triggerDeployment = async (req, res) => {
   }
 
   // create DB
-  createNeonProjectAndDatabases(tenantId).then(async (authDBUrl, userDBUrl) => {
+  createNeonProjectAndDatabases(tenantId).then(async ({authDBUrl, userDBUrl}) => {
     try {
       const deployment = new Deployment({
         tenantId: tenantId,
@@ -35,12 +36,14 @@ const triggerDeployment = async (req, res) => {
         logs: "Deployment started...",
       });
       await deployment.save();
+
+      await deployFrontendApp({ tenantId });
       // Deploy backend
       deployTenantApp(tenantId);
     } catch (error) {
       throw error;
     }
-  });
+  }).catch((error) => { console.error("Error creating DBs:", error.message)});
 
   res.json({
     message: "Deployment triggered",
@@ -55,13 +58,13 @@ const getDeploymentStatus = async (req, res) => {
   res.json(latestDeployment || { status: "no deployment yet" });
 };
 
-const getDetployments = async (req,res,next) => {
+const getDetployments = async (req, res, next) => {
   try {
     const detployments = await Deployment.find();
     res.status(200).json({ data: detployments });
   } catch (error) {
     next(error);
   }
-}
+};
 
-module.exports = { triggerDeployment, getDeploymentStatus,getDetployments };
+module.exports = { triggerDeployment, getDeploymentStatus, getDetployments };

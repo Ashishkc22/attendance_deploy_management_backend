@@ -1,5 +1,6 @@
 const AWSECSCLient = require("../utils/awsECSClient");
 const { saveAWSSecurityGroup } = require("./save-aws-deploy-details");
+const updateDeployment = require("./update-deployment");
 const AWSEC2Client = require("../utils/awsEC2Client");
 const {
   DescribeVpcsCommand,
@@ -23,6 +24,7 @@ const {
 } = require("@aws-sdk/client-servicediscovery");
 const ServiceDiscoveryClient = require("../utils/awsServicediscovery");
 const getAuthEnv = require("./getEnv");
+const eventBud = require("../config/eventBud")
 
 const VPC_ID = process.env.AWS_VPC_ID; // Replace with your VPC ID
 const EXECUTION_ROLE_ARN = process.env.AWS_EXECUTION_ROLE_ARN; // Replace with your actual execution role ARN
@@ -354,6 +356,7 @@ async function deleteCluster(clusterName) {
 
 async function deployTenantApp(tenantId) {
   try {
+    await updateDeployment({ data: { status: "in-progress" }, tenantId });
     console.info("Starting deployment for tenant:", tenantId);
 
     console.info("Creating Security Group...");
@@ -471,6 +474,10 @@ async function deployTenantApp(tenantId) {
       port: 3002,
       cloudMapServiceName: userCloudMapServiceDetails.Service.Name,
     });
+    await updateDeployment({ data: { status: "deployed" }, tenantId });
+
+
+    eventBud.emit("re-deploy-frontend",tenantId);
 
     return {
       SECURITY_GROUP,
@@ -481,6 +488,10 @@ async function deployTenantApp(tenantId) {
       userService,
     };
   } catch (error) {
+    await updateDeployment({
+      data: { status: "failed", errorMessage: error.message },
+      tenantId,
+    });
     console.error("Error deploying tenant app:", error.message);
     throw error;
   }
@@ -513,6 +524,6 @@ async function waitForNamespaceCreation(operationId) {
   }
 }
 
-module.exports= {
-  deployTenantApp
-}
+module.exports = {
+  deployTenantApp,
+};
